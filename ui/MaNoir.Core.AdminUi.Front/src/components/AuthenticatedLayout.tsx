@@ -2,10 +2,9 @@ import * as React from 'react';
 import { Outlet } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { DefaultAdminShell } from '@manoir-app/core-admin-ui-kit/default-admin-shell';
-import { ShellHeader } from '@manoir-app/core-admin-ui-kit/shell-header';
+import { DomainSwitcher, SettingsDomainButton } from '@manoir-app/core-admin-ui-kit/domain-navigation';
 import { SidebarNav } from '@manoir-app/core-admin-ui-kit/sidebar-nav';
 import { InlineTabs } from '@manoir-app/core-admin-ui-kit/inline-tabs';
-import { DomainIcon } from './DomainIcon';
 import { hasPageIcon, PageIcon } from './PageIcon';
 import i18n, { resolveSupportedLanguage } from '../i18n';
 import { getLocalMeshSettings } from '../lib/api';
@@ -38,15 +37,6 @@ const iconProps = {
   strokeWidth: 1.6,
   viewBox: '0 0 20 20',
 };
-
-function GearIcon() {
-  return (
-    <svg {...iconProps} viewBox="0 0 24 24">
-      <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" />
-      <circle cx="12" cy="12" r="3" />
-    </svg>
-  );
-}
 
 function SunIcon() {
   return (
@@ -83,11 +73,13 @@ export function AuthenticatedLayout() {
   const {
     activeDomain,
     currentUserLabel,
-    domainTabItems,
     handleLogout,
     headerMeta,
     isSubmitting,
+    navigateToDomain,
+    navigationDomains,
     navigationSections,
+    resolveDomainLabel,
     serverLabel,
     serverStatusLabel,
     serverStatusTone,
@@ -174,15 +166,6 @@ export function AuthenticatedLayout() {
     return <LoginPage />;
   }
 
-  // The settings domain is reached through the gear action, not through the domain switcher.
-  const settingsItem = domainTabItems.find((item) => item.id === 'settings');
-  const shellDomainItems = domainTabItems
-    .filter((item) => item.id !== 'settings')
-    .map((item) => ({
-      ...item,
-      icon: <DomainIcon kind={'icon' in item ? item.icon : null} />,
-    }));
-
   // One sidebar entry per section; the pages of a section become tabs above the content.
   const sectionIconKinds: Record<string, string> = {
     overview: 'grid',
@@ -246,22 +229,12 @@ export function AuthenticatedLayout() {
       )}
       topBarBrand={t('common.appName')}
       topBarActions={(
-        <>
-          {settingsItem ? (
-            <button
-              aria-current={settingsItem.active ? 'page' : undefined}
-              aria-label={t('navigation.platformSettings')}
-              className="front-top-action"
-              onClick={settingsItem.onSelect ?? (() => {
-                if (settingsItem.href) window.location.assign(settingsItem.href);
-              })}
-              title={t('navigation.platformSettings')}
-              type="button"
-            >
-              <GearIcon />
-            </button>
-          ) : null}
-        </>
+        <SettingsDomainButton
+          activeDomainId={activeDomain}
+          domains={navigationDomains}
+          label={t('navigation.platformSettings')}
+          onNavigate={navigateToDomain}
+        />
       )}
       sidebarFooterActions={(
         <button
@@ -279,12 +252,13 @@ export function AuthenticatedLayout() {
       topBarLogo="M"
       topBarMeta={headerMeta}
       topBarNavigation={(
-        <ShellHeader
+        <DomainSwitcher
+          activeDomainId={activeDomain}
           aria-label={t('domains.ariaLabel')}
-          className="front-domain-shell-header"
-          compactBreakpoint={760}
-          items={shellDomainItems}
+          domains={navigationDomains}
+          onNavigate={navigateToDomain}
           overflowLabel={t('domains.more')}
+          resolveLabel={resolveDomainLabel}
         />
       )}
       userLabel={t('authLayout.userLabel')}
