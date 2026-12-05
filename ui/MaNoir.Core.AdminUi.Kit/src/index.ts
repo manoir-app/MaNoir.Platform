@@ -52,6 +52,21 @@ export { SectionTitle } from './components/SectionTitle';
 export type { SectionTitleProps } from './components/SectionTitle';
 export { ShellHeader } from './components/ShellHeader';
 export type { ShellHeaderItem, ShellHeaderProps } from './components/ShellHeader';
+export { DomainIcon } from './components/DomainIcon';
+export type { DomainIconProps } from './components/DomainIcon';
+export {
+  DEFAULT_CORE_API_BASE_URL,
+  DomainSwitcher,
+  SETTINGS_DOMAIN_ID,
+  SettingsDomainButton,
+  useAdminNavigationDomains,
+} from './components/DomainNavigation';
+export type {
+  AdminNavigationDomain,
+  AdminNavigationDomainsState,
+  DomainSwitcherProps,
+  SettingsDomainButtonProps,
+} from './components/DomainNavigation';
 export { SidebarNav } from './components/SidebarNav';
 export type { SidebarNavItem, SidebarNavProps, SidebarNavSection } from './components/SidebarNav';
 export { StatStrip } from './components/StatStrip';

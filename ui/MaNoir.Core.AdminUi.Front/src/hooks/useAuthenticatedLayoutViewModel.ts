@@ -71,23 +71,20 @@ export function useAuthenticatedLayoutViewModel() {
       : [];
   const currentDomain = domainMenus[activeDomain];
 
-  const domainTabItems = visibleDomains.map((item) => {
-    const href = item.href ?? undefined;
-    const isExternal = leavesThisApp(href, item.isHostedByModule);
+  // Declared domains are translated here; any other keeps the label sent by the API.
+  const resolveDomainLabel = (domain: AdminNavigationDomainSummary) =>
+    i18n.exists(`domains.${domain.id}.label`) ? t(`domains.${domain.id}.label` as never) : domain.label;
 
-    return {
-      id: item.id,
-      active: item.id === activeDomain,
-      href: isExternal ? href : undefined,
-      icon: item.icon,
-      // Declared domains are translated here; any other keeps the label sent by the API.
-      label: i18n.exists(`domains.${item.id}.label`) ? t(`domains.${item.id}.label` as never) : item.label,
-      onSelect: !href || isExternal ? undefined : () => {
-        selectDomain(item.id);
-        void navigate(href);
-      },
-    };
-  });
+  // A domain served by this application is opened in place; the shared header follows any other link.
+  const navigateToDomain = (domain: AdminNavigationDomainSummary) => {
+    if (!domain.href || leavesThisApp(domain.href, domain.isHostedByModule)) {
+      return false;
+    }
+
+    selectDomain(domain.id);
+    void navigate(domain.href);
+    return true;
+  };
 
   const navigationSections = (currentDomain?.sections ?? []).map((section) => ({
     id: section.id,
@@ -114,7 +111,9 @@ export function useAuthenticatedLayoutViewModel() {
   return {
     activeDomain,
     currentUserLabel,
-    domainTabItems,
+    navigationDomains: visibleDomains,
+    navigateToDomain,
+    resolveDomainLabel,
     handleLogout,
     headerMeta,
     isSubmitting,
