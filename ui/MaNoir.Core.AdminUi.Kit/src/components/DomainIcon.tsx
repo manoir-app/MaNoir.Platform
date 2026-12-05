@@ -1,4 +1,6 @@
-interface DomainIconProps {
+import styles from './DomainNavigation.module.css';
+
+export interface DomainIconProps {
   kind?: string | null;
 }
 
@@ -16,7 +18,7 @@ export function DomainIcon({ kind }: DomainIconProps) {
   const path = domainIconPaths[kind ?? ''] ?? domainIconPaths.generic;
 
   return (
-    <svg aria-hidden="true" className="front-domain-icon" viewBox="0 0 20 20">
+    <svg aria-hidden="true" className={styles.icon} viewBox="0 0 20 20">
       <path d={path} fill="currentColor" />
     </svg>
   );

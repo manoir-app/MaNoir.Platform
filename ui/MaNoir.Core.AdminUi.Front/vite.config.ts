@@ -20,6 +20,7 @@ export default defineConfig(({ mode, command }) => {
         '@manoir-app/core-admin-ui-kit/inline-tabs': resolve(__dirname, '../MaNoir.Core.AdminUi.Kit/src/components/InlineTabs.tsx'),
         '@manoir-app/core-admin-ui-kit/login-page': resolve(__dirname, '../MaNoir.Core.AdminUi.Kit/src/components/LoginPage.tsx'),
         '@manoir-app/core-admin-ui-kit/shell-header': resolve(__dirname, '../MaNoir.Core.AdminUi.Kit/src/components/ShellHeader.tsx'),
+        '@manoir-app/core-admin-ui-kit/domain-navigation': resolve(__dirname, '../MaNoir.Core.AdminUi.Kit/src/components/DomainNavigation.tsx'),
         '@manoir-app/core-admin-ui-kit/sidebar-nav': resolve(__dirname, '../MaNoir.Core.AdminUi.Kit/src/components/SidebarNav.tsx'),
         '@manoir-app/core-admin-ui-kit/button': resolve(__dirname, '../MaNoir.Core.AdminUi.Kit/src/components/Button.tsx'),
         '@manoir-app/core-admin-ui-kit/card': resolve(__dirname, '../MaNoir.Core.AdminUi.Kit/src/components/Card.tsx'),

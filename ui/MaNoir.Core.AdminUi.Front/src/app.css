@@ -15,25 +15,6 @@ body {
   min-height: 100vh;
 }
 
-.front-domain-shell-header {
-  border-bottom: 0;
-  padding: 0;
-  width: auto;
-}
-
-.front-domain-tab-label {
-  align-items: center;
-  display: inline-flex;
-  gap: 0.5rem;
-}
-
-.front-domain-icon {
-  display: inline-flex;
-  flex: 0 0 auto;
-  height: 100%;
-  width: 100%;
-}
-
 .front-top-action {
   align-items: center;
   background: transparent;
