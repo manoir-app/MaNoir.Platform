@@ -51,6 +51,57 @@ namespace Home.Common.Messages
         }
     }
 
+    /// <summary>Asks Gaia for the plugins its catalog offers; Refresh pulls the catalog repositories first.</summary>
+    public sealed class PluginCatalogRequest : BaseMessage
+    {
+        public const string TopicCatalog = "system.extensions.catalog";
+
+        public PluginCatalogRequest() : base(TopicCatalog)
+        {
+        }
+
+        public bool Refresh { get; set; }
+    }
+
+    public sealed class PluginCatalogResponse : MessageResponse
+    {
+        public List<PluginCatalogEntry> Plugins { get; set; } = new List<PluginCatalogEntry>();
+
+        public DateTimeOffset? SyncedAtUtc { get; set; }
+
+        public string SyncError { get; set; }
+    }
+
+    /// <summary>One plugin of the catalog Gaia keeps, as listed before installation.</summary>
+    public sealed class PluginCatalogEntry
+    {
+        public string PluginId { get; set; }
+
+        public string RepositoryUrl { get; set; }
+
+        public string DisplayName { get; set; }
+
+        public string Description { get; set; }
+
+        public string Publisher { get; set; }
+
+        public string Version { get; set; }
+
+        /// <summary>The catalog folder the plugin is published in (plugins/&lt;group&gt;/&lt;category&gt;/&lt;name&gt;).</summary>
+        public string CatalogGroup { get; set; }
+
+        public string Category { get; set; }
+
+        public List<PluginCatalogContribution> AnnouncedContributions { get; set; } = new List<PluginCatalogContribution>();
+    }
+
+    public sealed class PluginCatalogContribution
+    {
+        public string Kind { get; set; }
+
+        public Dictionary<string, string> Labels { get; set; } = new Dictionary<string, string>();
+    }
+
     public sealed class PluginInstallationStatusResponse : MessageResponse
     {
         public string OperationId { get; set; }

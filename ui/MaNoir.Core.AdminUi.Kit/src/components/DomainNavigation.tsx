@@ -64,6 +64,127 @@ export function useAdminNavigationDomains(coreApiBaseUrl: string = DEFAULT_CORE_
   return { domains, state };
 }
 
+/** One page of a domain section, as returned by the Core API. */
+export interface AdminNavigationDomainPage {
+  id: string;
+  label: string;
+  name: string;
+  category?: string;
+  icon?: string | null;
+  href: string;
+  isHostedByModule?: boolean;
+}
+
+/** One section of a domain: the pages of every installed module that publishes into it, merged by category. */
+export interface AdminNavigationDomainSection {
+  id: string;
+  label: string;
+  pages: AdminNavigationDomainPage[];
+}
+
+/**
+ * Loads the merged sections of one domain from the Core API, so that every module of the domain
+ * shows the same menu instead of its own hard-coded one.
+ */
+export function useAdminNavigationDomain(domainId: string, coreApiBaseUrl: string = DEFAULT_CORE_API_BASE_URL) {
+  const [sections, setSections] = React.useState<AdminNavigationDomainSection[]>([]);
+  const [state, setState] = React.useState<AdminNavigationDomainsState>('loading');
+
+  React.useEffect(() => {
+    const controller = new AbortController();
+    setState('loading');
+
+    void fetch(`${coreApiBaseUrl.replace(/\/+$/, '')}/system/admin-navigation/domains/${encodeURIComponent(domainId)}`, {
+      credentials: 'include',
+      headers: { Accept: 'application/json' },
+      signal: controller.signal,
+    })
+      .then(async (response) => {
+        if (!response.ok) {
+          throw new Error(`The Core navigation answered ${response.status}.`);
+        }
+
+        const payload = (await response.json()) as { sections?: AdminNavigationDomainSection[] };
+        setSections(payload.sections ?? []);
+        setState('ready');
+      })
+      .catch((error: unknown) => {
+        if (error instanceof DOMException && error.name === 'AbortError') {
+          return;
+        }
+
+        // The caller keeps its own fallback menu when the Core cannot be reached.
+        setSections([]);
+        setState('error');
+      });
+
+    return () => controller.abort();
+  }, [coreApiBaseUrl, domainId]);
+
+  return { sections, state };
+}
+
+export interface DomainSectionNavigationOptions {
+  /** The full browser path, for example window.location.pathname. */
+  currentPath: string;
+  /** The public prefix of the current module (for example /inventory): pages under it are handled in place. */
+  modulePathPrefix?: string | null;
+  /** Opens a page of the current module; receives the path without the module prefix. */
+  navigate: (pathWithoutPrefix: string) => void;
+  /** Icon of a section, given its first page. */
+  iconFor?: (section: AdminNavigationDomainSection, firstPage: AdminNavigationDomainPage) => React.ReactNode;
+}
+
+export interface DomainSectionEntry {
+  id: string;
+  label: string;
+  icon?: React.ReactNode;
+  active: boolean;
+  href: string;
+  onClick?: (event: React.MouseEvent<HTMLElement>) => void;
+}
+
+export interface DomainSectionNavigation {
+  /** One sidebar entry per section. */
+  entries: DomainSectionEntry[];
+  /** The pages of the active section, to show as tabs (empty when it has a single page). */
+  tabs: { id: string; label: string; active: boolean; href: string; onClick?: (event: React.MouseEvent<HTMLElement>) => void }[];
+}
+
+/** Turns the merged sections of a domain into sidebar entries and tabs. Pages of other modules are plain links. */
+export function buildDomainSectionNavigation(sections: AdminNavigationDomainSection[], options: DomainSectionNavigationOptions): DomainSectionNavigation {
+  const prefix = (options.modulePathPrefix ?? '').replace(/\/+$/, '');
+  const current = options.currentPath.replace(/\/+$/, '') || '/';
+  const isHere = (href: string) => (href.replace(/\/+$/, '') || '/') === current;
+  const handledInPlace = (href: string) => Boolean(prefix) && href.startsWith(`${prefix}/`);
+  const onClickFor = (href: string) => handledInPlace(href)
+    ? (event: React.MouseEvent<HTMLElement>) => {
+        event.preventDefault();
+        options.navigate(href.slice(prefix.length) || '/');
+      }
+    : undefined;
+
+  const visible = sections.filter((section) => section.pages.length > 0);
+  const entries = visible.map((section) => {
+    const [firstPage] = section.pages;
+    return {
+      id: section.id,
+      label: section.label,
+      icon: options.iconFor?.(section, firstPage),
+      active: section.pages.some((page) => isHere(page.href)),
+      href: firstPage.href,
+      onClick: onClickFor(firstPage.href),
+    };
+  });
+
+  const activeSection = visible.find((section) => section.pages.some((page) => isHere(page.href)));
+  const tabs = activeSection && activeSection.pages.length > 1
+    ? activeSection.pages.map((page) => ({ id: page.id, label: page.label, active: isHere(page.href), href: page.href, onClick: onClickFor(page.href) }))
+    : [];
+
+  return { entries, tabs };
+}
+
 export interface DomainSwitcherProps<TDomain extends AdminNavigationDomain = AdminNavigationDomain> {
   domains: TDomain[];
   activeDomainId?: string | null;
