@@ -190,6 +190,24 @@ export interface PluginRepositoryValidationModel {
   message?: string | null;
 }
 
+export interface PluginCatalogEntryModel {
+  pluginId: string;
+  repositoryUrl?: string | null;
+  displayName?: string | null;
+  description?: string | null;
+  publisher?: string | null;
+  version?: string | null;
+  catalogGroup?: string | null;
+  category?: string | null;
+  announcedContributions?: { kind?: string | null; labels?: Record<string, string> | null }[] | null;
+}
+
+export interface PluginCatalogResponseModel {
+  plugins: PluginCatalogEntryModel[];
+  syncedAtUtc?: string | null;
+  syncError?: string | null;
+}
+
 export interface PluginInstallationResponseModel {
   response?: string | null;
   operationId?: string | null;
@@ -295,6 +313,11 @@ export function getAdminNavigationDomain(domainId: string) {
 
 export function getInstalledPlugins() {
   return requestJson<InstalledPluginModel[]>('/system/extensions/installed');
+}
+
+/** The plugins Gaia can install, from the catalog it keeps. */
+export function getPluginCatalog() {
+  return requestJson<PluginCatalogResponseModel>('/system/extensions/catalog');
 }
 
 export function validatePluginRepository(repositoryUrl: string) {
