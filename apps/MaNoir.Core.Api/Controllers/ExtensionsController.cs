@@ -37,21 +37,35 @@ public sealed class ExtensionsController : ControllerBase
     }
 
     /// <summary>
-    /// The plugins Gaia can install, read from its catalog (pulled at most once a minute).
+    /// The plugins Gaia can install, as its catalog stands (it is not pulled: see <see cref="RefreshCatalog"/>).
     /// </summary>
     [HttpGet("catalog")]
-    public async Task<ActionResult<PluginCatalogResponse>> GetCatalog(CancellationToken cancellationToken)
+    public Task<ActionResult<PluginCatalogResponse>> GetCatalog(CancellationToken cancellationToken)
+    {
+        return RequestCatalogAsync(refresh: false, timeoutMilliseconds: 5000, cancellationToken);
+    }
+
+    /// <summary>
+    /// Asks Gaia to pull its catalog (new plugins and versions), then returns it. Nothing is deployed.
+    /// </summary>
+    [HttpPost("catalog/refresh")]
+    public Task<ActionResult<PluginCatalogResponse>> RefreshCatalog(CancellationToken cancellationToken)
+    {
+        // Gaia waits up to 10 s for a running operation, then pulls the catalog repositories.
+        return RequestCatalogAsync(refresh: true, timeoutMilliseconds: 30000, cancellationToken);
+    }
+
+    private async Task<ActionResult<PluginCatalogResponse>> RequestCatalogAsync(bool refresh, int timeoutMilliseconds, CancellationToken cancellationToken)
     {
         string currentUserId = CoreApiUserContext.GetUserId(this);
         if (string.IsNullOrWhiteSpace(currentUserId))
             return Unauthorized();
 
-        PluginCatalogRequest message = new PluginCatalogRequest() { Refresh = true };
+        PluginCatalogRequest message = new PluginCatalogRequest() { Refresh = refresh };
         try
         {
-            // Long enough for Gaia to pull the catalog repositories before answering.
             PluginCatalogResponse response = await Task.Run(
-                () => NatsInterprocess.Request<PluginCatalogResponse>(message.Topic, message, 20000),
+                () => NatsInterprocess.Request<PluginCatalogResponse>(message.Topic, message, timeoutMilliseconds),
                 cancellationToken);
             return response?.Response == "ok"
                 ? Ok(response)

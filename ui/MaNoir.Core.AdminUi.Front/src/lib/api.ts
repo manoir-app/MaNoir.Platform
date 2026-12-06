@@ -320,6 +320,11 @@ export function getPluginCatalog() {
   return requestJson<PluginCatalogResponseModel>('/system/extensions/catalog');
 }
 
+/** Asks Gaia to pull its catalog (new plugins and versions), then returns it. Nothing is installed. */
+export function refreshPluginCatalog() {
+  return requestJson<PluginCatalogResponseModel>('/system/extensions/catalog/refresh', { method: 'POST' });
+}
+
 export function validatePluginRepository(repositoryUrl: string) {
   return requestJson<PluginRepositoryValidationModel>(`/system/extensions/repositories/validate?repositoryUrl=${encodeURIComponent(repositoryUrl)}`);
 }

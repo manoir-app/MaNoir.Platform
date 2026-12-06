@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PluginRequirements } from '../components/PluginRequirements';
 import { ALL_CATALOG_GROUPS, getCatalogGroups, toCatalogPlugin, type CatalogPlugin } from '../data/pluginCatalog';
-import { getInstalledPlugins, getPluginCatalog, getPluginInstallationStatus, installPlugin, validatePluginRepository, type InstalledPluginModel, type PluginRepositoryValidationModel } from '../lib/api';
+import { getInstalledPlugins, getPluginCatalog, getPluginInstallationStatus, installPlugin, refreshPluginCatalog, validatePluginRepository, type InstalledPluginModel, type PluginCatalogResponseModel, type PluginRepositoryValidationModel } from '../lib/api';
 import { Button } from '@manoir-app/core-admin-ui-kit/button';
 import { PageHeader } from '@manoir-app/core-admin-ui-kit/page-header';
 
@@ -38,14 +38,15 @@ export function PluginCatalogPage() {
   const [installationMessage, setInstallationMessage] = useState<string | null>(null);
   const [installationMessageKind, setInstallationMessageKind] = useState<'success' | 'error' | null>(null);
 
+  const [catalogResponse, setCatalogResponse] = useState<PluginCatalogResponseModel | null>(null);
+  const [isRefreshingCatalog, setIsRefreshingCatalog] = useState(false);
+
   const language = i18n.resolvedLanguage ?? i18n.language;
   useEffect(() => {
     let isCancelled = false;
     void getPluginCatalog()
       .then((catalog) => {
-        if (isCancelled) return;
-        setPluginCatalog(catalog.plugins.map((entry) => toCatalogPlugin(entry, language)));
-        setCatalogError(catalog.syncError ? t('extensions.catalog.syncFailed') : null);
+        if (!isCancelled) setCatalogResponse(catalog);
       })
       .catch(() => {
         if (isCancelled) return;
@@ -53,7 +54,29 @@ export function PluginCatalogPage() {
         setCatalogError(t('extensions.catalog.loadFailed'));
       });
     return () => { isCancelled = true; };
-  }, [language, t]);
+  }, [t]);
+
+  useEffect(() => {
+    if (!catalogResponse) return;
+    setPluginCatalog(catalogResponse.plugins.map((entry) => toCatalogPlugin(entry, language)));
+    setCatalogError(catalogResponse.syncError ? t('extensions.catalog.syncFailed') : null);
+  }, [catalogResponse, language, t]);
+
+  // Asks Gaia to pull its catalog: new plugins and versions show up, nothing is installed.
+  async function handleRefreshCatalog() {
+    setIsRefreshingCatalog(true);
+    try {
+      setCatalogResponse(await refreshPluginCatalog());
+    } catch {
+      setCatalogError(t('extensions.catalog.refreshFailed'));
+    } finally {
+      setIsRefreshingCatalog(false);
+    }
+  }
+
+  const catalogSyncedAt = catalogResponse?.syncedAtUtc
+    ? new Date(catalogResponse.syncedAtUtc).toLocaleString(language, { dateStyle: 'short', timeStyle: 'short' })
+    : null;
 
   const catalogGroups = useMemo(() => getCatalogGroups(pluginCatalog ?? []), [pluginCatalog]);
   // Catalog folders and categories come from the catalog: show the folder name when no translation exists.
@@ -156,7 +179,17 @@ export function PluginCatalogPage() {
 
   return (
     <div className="front-extensions-page">
-      <PageHeader description={t('extensions.catalog.description')} title={t('extensions.catalog.title')} variant="page" />
+      <PageHeader
+        actions={(
+          <Button loading={isRefreshingCatalog} size="sm" variant="secondary" onClick={() => void handleRefreshCatalog()}>
+            {isRefreshingCatalog ? t('extensions.catalog.refreshing') : t('extensions.catalog.refresh')}
+          </Button>
+        )}
+        description={t('extensions.catalog.description')}
+        meta={catalogSyncedAt ? t('extensions.catalog.syncedAt', { date: catalogSyncedAt }) : undefined}
+        title={t('extensions.catalog.title')}
+        variant="page"
+      />
 
       <section className="front-extensions-toolbar" aria-label={t('extensions.catalog.filtersLabel')}>
         <label className="front-extensions-search">
