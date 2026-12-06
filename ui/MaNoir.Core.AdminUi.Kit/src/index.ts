@@ -59,11 +59,18 @@ export {
   DomainSwitcher,
   SETTINGS_DOMAIN_ID,
   SettingsDomainButton,
+  buildDomainSectionNavigation,
+  useAdminNavigationDomain,
   useAdminNavigationDomains,
 } from './components/DomainNavigation';
 export type {
   AdminNavigationDomain,
+  AdminNavigationDomainPage,
+  AdminNavigationDomainSection,
   AdminNavigationDomainsState,
+  DomainSectionEntry,
+  DomainSectionNavigation,
+  DomainSectionNavigationOptions,
   DomainSwitcherProps,
   SettingsDomainButtonProps,
 } from './components/DomainNavigation';
