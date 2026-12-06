@@ -36,6 +36,37 @@ public sealed class ExtensionsController : ControllerBase
         return Ok(await new ContributionLogic().GetInstalledPluginsAsync(HttpContext.RequestAborted));
     }
 
+    /// <summary>
+    /// The plugins Gaia can install, read from its catalog (pulled at most once a minute).
+    /// </summary>
+    [HttpGet("catalog")]
+    public async Task<ActionResult<PluginCatalogResponse>> GetCatalog(CancellationToken cancellationToken)
+    {
+        string currentUserId = CoreApiUserContext.GetUserId(this);
+        if (string.IsNullOrWhiteSpace(currentUserId))
+            return Unauthorized();
+
+        PluginCatalogRequest message = new PluginCatalogRequest() { Refresh = true };
+        try
+        {
+            // Long enough for Gaia to pull the catalog repositories before answering.
+            PluginCatalogResponse response = await Task.Run(
+                () => NatsInterprocess.Request<PluginCatalogResponse>(message.Topic, message, 20000),
+                cancellationToken);
+            return response?.Response == "ok"
+                ? Ok(response)
+                : StatusCode(StatusCodes.Status503ServiceUnavailable, response ?? new PluginCatalogResponse() { Response = "fail" });
+        }
+        catch (Exception exception) when (exception is NatsNoResponseException || exception is InvalidOperationException)
+        {
+            return StatusCode(StatusCodes.Status503ServiceUnavailable, new PluginCatalogResponse()
+            {
+                Response = "fail",
+                SyncError = "Gaia could not be reached to read the plugin catalog."
+            });
+        }
+    }
+
     [HttpGet("repositories/validate")]
     public async Task<ActionResult<PluginRepositoryValidation>> ValidateRepository([FromQuery] string repositoryUrl, CancellationToken cancellationToken)
     {

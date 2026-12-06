@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PluginRequirements } from '../components/PluginRequirements';
-import { catalogGroups, pluginCatalog, type CatalogPlugin } from '../data/pluginCatalog';
-import { getInstalledPlugins, getPluginInstallationStatus, installPlugin, validatePluginRepository, type InstalledPluginModel, type PluginRepositoryValidationModel } from '../lib/api';
+import { ALL_CATALOG_GROUPS, getCatalogGroups, toCatalogPlugin, type CatalogPlugin } from '../data/pluginCatalog';
+import { getInstalledPlugins, getPluginCatalog, getPluginInstallationStatus, installPlugin, validatePluginRepository, type InstalledPluginModel, type PluginRepositoryValidationModel } from '../lib/api';
 import { Button } from '@manoir-app/core-admin-ui-kit/button';
 import { PageHeader } from '@manoir-app/core-admin-ui-kit/page-header';
 
@@ -18,9 +18,16 @@ function normalizeRepositoryUrl(repositoryUrl?: string | null) {
   return repositoryUrl?.trim().replace(/\/+$/, '').toLocaleLowerCase();
 }
 
+// An installation pulls images and starts containers: allow it several minutes before giving up on following it.
+const INSTALLATION_POLL_INTERVAL_MS = 2000;
+const INSTALLATION_POLL_ATTEMPTS = 300;
+
 export function PluginCatalogPage() {
-  const { t } = useTranslation();
-  const [activeGroup, setActiveGroup] = useState('all');
+  const { t, i18n } = useTranslation();
+  const [activeGroup, setActiveGroup] = useState(ALL_CATALOG_GROUPS);
+  // Null while the catalog is loading.
+  const [pluginCatalog, setPluginCatalog] = useState<CatalogPlugin[] | null>(null);
+  const [catalogError, setCatalogError] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [selectedPlugin, setSelectedPlugin] = useState<CatalogPlugin | null>(null);
   // Null until the installed list is known, so that no requirement is reported as unsatisfied by mistake.
@@ -30,6 +37,29 @@ export function PluginCatalogPage() {
   const [isInstallingPlugin, setIsInstallingPlugin] = useState(false);
   const [installationMessage, setInstallationMessage] = useState<string | null>(null);
   const [installationMessageKind, setInstallationMessageKind] = useState<'success' | 'error' | null>(null);
+
+  const language = i18n.resolvedLanguage ?? i18n.language;
+  useEffect(() => {
+    let isCancelled = false;
+    void getPluginCatalog()
+      .then((catalog) => {
+        if (isCancelled) return;
+        setPluginCatalog(catalog.plugins.map((entry) => toCatalogPlugin(entry, language)));
+        setCatalogError(catalog.syncError ? t('extensions.catalog.syncFailed') : null);
+      })
+      .catch(() => {
+        if (isCancelled) return;
+        setPluginCatalog([]);
+        setCatalogError(t('extensions.catalog.loadFailed'));
+      });
+    return () => { isCancelled = true; };
+  }, [language, t]);
+
+  const catalogGroups = useMemo(() => getCatalogGroups(pluginCatalog ?? []), [pluginCatalog]);
+  // Catalog folders and categories come from the catalog: show the folder name when no translation exists.
+  const translateOrKeep = (key: string, value: string) => (i18n.exists(key) ? String(t(key as never)) : value);
+  const groupLabel = (group: string) => translateOrKeep(`extensions.catalogGroups.${group}`, group);
+  const categoryLabel = (category: string) => translateOrKeep(`extensions.categories.${category}`, category);
 
   useEffect(() => {
     let isCancelled = false;
@@ -80,12 +110,12 @@ export function PluginCatalogPage() {
 
   const visiblePlugins = useMemo(() => {
     const normalizedQuery = query.trim().toLocaleLowerCase();
-    return pluginCatalog.filter((plugin) => {
-      const matchesGroup = activeGroup === 'all' || plugin.catalogGroup === activeGroup;
+    return (pluginCatalog ?? []).filter((plugin) => {
+      const matchesGroup = activeGroup === ALL_CATALOG_GROUPS || plugin.catalogGroup === activeGroup;
       const searchableText = [plugin.displayName, plugin.description, ...plugin.tags].join(' ').toLocaleLowerCase();
       return matchesGroup && (!normalizedQuery || searchableText.includes(normalizedQuery));
     });
-  }, [activeGroup, query]);
+  }, [activeGroup, pluginCatalog, query]);
 
   async function handleInstallPlugin() {
     const repositoryUrl = selectedPlugin?.repositoryUrl?.trim();
@@ -100,7 +130,7 @@ export function PluginCatalogPage() {
       setInstallationMessageKind('success');
       if (!response.operationId) return;
 
-      for (let attempt = 0; attempt < 30; attempt += 1) {
+      for (let attempt = 0; attempt < INSTALLATION_POLL_ATTEMPTS; attempt += 1) {
         const status = await getPluginInstallationStatus(response.operationId);
         setInstallationMessage(status.message ?? status.step ?? response.message ?? t('extensions.catalog.installDialog.accepted'));
         if (status.status === 'completed') {
@@ -112,7 +142,7 @@ export function PluginCatalogPage() {
           throw new Error(status.message ?? t('extensions.catalog.installDialog.failed'));
         }
 
-        await new Promise((resolve) => window.setTimeout(resolve, 1000));
+        await new Promise((resolve) => window.setTimeout(resolve, INSTALLATION_POLL_INTERVAL_MS));
       }
 
       throw new Error(t('extensions.catalog.installDialog.timeout'));
@@ -148,8 +178,8 @@ export function PluginCatalogPage() {
               aria-selected={activeGroup === group}
               type="button"
             >
-              {t(`extensions.catalogGroups.${group}` as never)}
-              <span>{group === 'all' ? pluginCatalog.length : pluginCatalog.filter((plugin) => plugin.catalogGroup === group).length}</span>
+              {groupLabel(group)}
+              <span>{group === ALL_CATALOG_GROUPS ? (pluginCatalog ?? []).length : (pluginCatalog ?? []).filter((plugin) => plugin.catalogGroup === group).length}</span>
             </button>
           ))}
         </div>
@@ -157,6 +187,8 @@ export function PluginCatalogPage() {
 
       <section className="front-plugin-list" aria-live="polite">
         {installationMessage && !selectedPlugin && <p className="front-plugin-repository-status">{installationMessage}</p>}
+        {catalogError && <p className="front-plugin-repository-warning" role="status">{catalogError}</p>}
+        {pluginCatalog === null && <p className="front-extensions-empty">{t('extensions.catalog.loading')}</p>}
         {visiblePlugins.map((plugin, index) => {
           const installedPlugin = installedPlugins?.find((candidate) => isSamePlugin(plugin, candidate));
           const isInstalled = Boolean(installedPlugin);
@@ -176,8 +208,8 @@ export function PluginCatalogPage() {
                 </div>
                 <p>{plugin.description}</p>
                 <div className="front-plugin-meta">
-                  <span>{t(`extensions.catalogGroups.${plugin.catalogGroup}` as never)}</span>
-                  <span>{t(`extensions.categories.${plugin.category}` as never)}</span>
+                  <span>{groupLabel(plugin.catalogGroup)}</span>
+                  {plugin.category && <span>{categoryLabel(plugin.category)}</span>}
                   <span>{plugin.version}</span>
                 </div>
                 {installedPlugins && requiredPluginIds.length > 0 && (
@@ -198,7 +230,7 @@ export function PluginCatalogPage() {
             </article>
           );
         })}
-        {visiblePlugins.length === 0 && <p className="front-extensions-empty">{t('extensions.catalog.empty')}</p>}
+        {pluginCatalog !== null && visiblePlugins.length === 0 && <p className="front-extensions-empty">{t('extensions.catalog.empty')}</p>}
       </section>
 
       {selectedPlugin && (
