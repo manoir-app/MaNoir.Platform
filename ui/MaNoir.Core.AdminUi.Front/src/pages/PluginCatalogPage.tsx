@@ -117,6 +117,8 @@ export function PluginCatalogPage() {
     });
   }, [activeGroup, pluginCatalog, query]);
 
+  const isSelectedPluginInstalled = Boolean(selectedPlugin && installedPlugins?.some((candidate) => isSamePlugin(selectedPlugin, candidate)));
+
   async function handleInstallPlugin() {
     const repositoryUrl = selectedPlugin?.repositoryUrl?.trim();
     if (!repositoryUrl || !repositoryValidation?.canInstall) return;
@@ -218,7 +220,12 @@ export function PluginCatalogPage() {
                   </div>
                 )}
               </div>
-              {isInstalled ? (
+              {isInstalled && hasRepositoryUrl ? (
+                // Installed plugins can be deployed again, e.g. when their containers were removed.
+                <Button size="sm" variant="secondary" onClick={() => setSelectedPlugin(plugin)}>
+                  {t('extensions.catalog.redeploy')}
+                </Button>
+              ) : isInstalled ? (
                 <span className="front-plugin-action-note">{t('extensions.catalog.installed')}</span>
               ) : hasRepositoryUrl ? (
                 <Button size="sm" onClick={() => setSelectedPlugin(plugin)}>
@@ -263,7 +270,7 @@ export function PluginCatalogPage() {
             </dl>
             <div className="front-plugin-dialog-actions">
               <Button variant="secondary" onClick={() => setSelectedPlugin(null)}>{t('placesPage.dialogs.close')}</Button>
-              <Button disabled={!repositoryValidation?.canInstall} loading={isInstallingPlugin} onClick={() => void handleInstallPlugin()}>{isInstallingPlugin ? t('extensions.catalog.installDialog.installing') : t('extensions.catalog.installDialog.install')}</Button>
+              <Button disabled={!repositoryValidation?.canInstall} loading={isInstallingPlugin} onClick={() => void handleInstallPlugin()}>{isInstallingPlugin ? t('extensions.catalog.installDialog.installing') : isSelectedPluginInstalled ? t('extensions.catalog.installDialog.redeploy') : t('extensions.catalog.installDialog.install')}</Button>
             </div>
           </section>
         </div>

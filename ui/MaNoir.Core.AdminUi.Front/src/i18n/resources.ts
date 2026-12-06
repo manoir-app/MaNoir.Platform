@@ -159,6 +159,7 @@ export const resources = {
           available: 'Available',
           installed: 'Installed',
           install: 'Install',
+          redeploy: 'Redeploy',
           noRepositoryUrl: 'Installation unavailable: no repository URL',
           empty: 'No plugin matches these filters.',
           installDialog: {
@@ -175,6 +176,7 @@ export const resources = {
             notFound: 'This repository could not be found.',
             unavailable: 'The repository could not be verified right now.',
             install: 'Install',
+            redeploy: 'Redeploy',
             accepted: 'Installation request accepted by Gaia.',
             failed: 'The installation request could not be started.',
             installing: 'Starting installation...',
@@ -707,6 +709,7 @@ export const resources = {
           available: 'Disponible',
           installed: 'Installé',
           install: 'Installer',
+          redeploy: 'Redéployer',
           noRepositoryUrl: 'Installation indisponible : aucune URL de dépôt',
           empty: 'Aucun plugin ne correspond à ces filtres.',
           installDialog: {
@@ -723,6 +726,7 @@ export const resources = {
             notFound: 'Ce dépôt est introuvable.',
             unavailable: 'Le dépôt ne peut pas être vérifié pour le moment.',
             install: 'Installer',
+            redeploy: 'Redéployer',
             accepted: 'La demande d’installation a été acceptée par Gaïa.',
             failed: 'La demande d’installation n’a pas pu être lancée.',
             installing: 'Lancement de l’installation…',
