@@ -52,7 +52,7 @@ public sealed class DomainAuthenticationModuleTests
         DomainAuthenticationOptions options = DomainAuthenticationModule.Resolve(Config(), new FakeEnvironment("Development"));
         Assert.AreEqual(DomainAuthenticationOptions.DevelopmentSigningKey, options.SigningKey);
 
-        Assert.ThrowsExactly<InvalidOperationException>(() => DomainAuthenticationModule.Resolve(Config(), new FakeEnvironment("Production")));
+        Assert.ThrowsException<InvalidOperationException>(() => DomainAuthenticationModule.Resolve(Config(), new FakeEnvironment("Production")));
     }
 
     [TestMethod]
@@ -60,7 +60,7 @@ public sealed class DomainAuthenticationModuleTests
     {
         IConfiguration configuration = Config(("MaNoir:Authentication:UsersJwt:SigningKey", "short"));
 
-        Assert.ThrowsExactly<InvalidOperationException>(() => DomainAuthenticationModule.Resolve(configuration, new FakeEnvironment("Development")));
+        Assert.ThrowsException<InvalidOperationException>(() => DomainAuthenticationModule.Resolve(configuration, new FakeEnvironment("Development")));
     }
 
     [TestMethod]
